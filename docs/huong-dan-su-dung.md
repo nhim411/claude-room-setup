@@ -178,6 +178,56 @@ rằng sẽ vắng mặt, Lead dừng và ghi rõ quyết định cần bạn tr
 Kết quả mỗi lượt của Lead có dạng: cái gì dùng được, `ACCEPT <sha>: <lý do>`
 hoặc `REJECT ...`, bằng chứng, giới hạn, và quyết định cần bạn (merge, push...).
 
+## Chế độ tiết kiệm (Room Solo)
+
+Phòng thường tốn nhiều usage vì mỗi session đọc lại toàn bộ context ở mỗi lượt
+gọi tool; 40–65 session chạy cùng lúc là nguyên nhân chính khiến chạm giới hạn
+5 giờ. Room Solo thay cả phòng bằng **một** seat: không Supervisor, Lead và Peer
+gộp làm một, số session đồng thời giảm còn 1–2.
+
+**Khi nào dùng:** nhiều việc nhỏ hoặc vừa (T1/T2, bug, thay đổi logic một
+phạm vi) làm tuần tự được; sắp chạm giới hạn usage; không cần chạy song song.
+**Không dùng** cho việc cần hai người ghi cùng lúc hoặc epic nhiều slice độc
+lập: dùng phòng thường. Đổi lại Solo chậm hơn (khoảng 2–4 lần thời gian thực) và
+không có context độc lập để kiểm tra chéo, trừ khi việc rủi ro cao.
+
+**Cách mở:** trong Paseo tạo agent với profile **Room Solo** (provider
+`claude-solo`, Opus 5.5, thinking Low), trong workspace của dự án. Dự án phải có
+`docs/WORKSPACE_PROTOCOL.md` (xem mục Onboarding). Mở Solo **thay cho**
+Supervisor: dừng hoặc archive Supervisor, các Lead và Peer đang chạy trước.
+
+**Thêm việc vào hàng đợi:** file `~/.local/state/claude-room/queue/<project>.md`,
+mỗi dòng một việc:
+
+```text
+- [ ] #101 Sửa lỗi lưu form khách hàng | todo |
+- [ ] #102 Thêm cột ngày vào lưới | doing | feat/102 abc1234
+```
+
+Bạn sửa file trực tiếp hoặc nhắn trong chat. Solo làm lần lượt từng việc, cập nhật
+dòng khi trạng thái đổi. Solo vẫn hỏi bạn (hộp chọn, gom câu hỏi, có khuyến nghị)
+trước push, PR, comment, merge, deploy, và theo quy tắc DB, stack lease, evidence
+của dự án. Review theo tier: T1/T2 tự review; thay đổi logic, DB, bảo mật chạy
+một lượt review; việc rủi ro cao thêm một lượt review độc lập. Ở khoảng 120k token
+Solo ghi `handoff/solo-<project>.md` rồi sang session mới; nếu bị dừng vì giới hạn
+usage, mở lại Solo và nó làm theo 5 bước: đọc handoff và hàng đợi, kiểm tra stack
+lease, `git status` của worktree, xem ADO/PR (chỉ đọc), làm tiếp.
+
+**Tạm dừng schedule (bạn làm, Solo không tự đổi schedule):** Solo không chạy việc
+theo lịch. Khi dùng Solo, tạm dừng review-queue và daily-report, giữ nguyên
+merge-queue (script detached, gần như không tốn token):
+
+```bash
+paseo schedule ls                 # tìm id của review-queue và daily-report
+paseo schedule pause <id>         # làm cho từng schedule đó
+paseo schedule resume <id>        # khi quay lại phòng thường
+```
+
+**Quay lại phòng thường:** để Solo xong việc đang làm (hoặc chốt handoff), archive
+nó, `paseo schedule resume <id>` cho các schedule đã tạm dừng, rồi tạo lại
+Supervisor và Lead như bình thường. Việc còn trong hàng đợi giao cho Lead dưới
+dạng outcome.
+
 ## Khi nào nên dùng phòng
 
 | Việc | Cách làm |
@@ -186,6 +236,7 @@ hoặc `REJECT ...`, bằng chứng, giới hạn, và quyết định cần b�
 | Bug cần điều tra FE + BE + DB, hoặc feature nhiều phần | Claude Lead + Peer |
 | Epic dài, chạy không người trông | Lead + Peer + Supervisor |
 | Review queue PR, nhiều việc độc lập | Lead chia mỗi PR cho một Peer chỉ đọc |
+| Nhiều việc nhỏ làm tuần tự, cần tiết kiệm usage | Room Solo (thay cho phòng thường) |
 
 ## Lưu ý
 

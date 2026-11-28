@@ -36,7 +36,7 @@ import sys
 import threading
 
 
-ROLES = ("supervisor", "lead", "peer")
+ROLES = ("supervisor", "lead", "peer", "solo")
 WINDOWS = os.name == "nt"
 APPEND_FLAG = "--append-system-prompt"
 APPEND_FILE_FLAG = "--append-system-prompt-file"

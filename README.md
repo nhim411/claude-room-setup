@@ -1,6 +1,6 @@
 # Claude Room Setup
 
-Đội agent ba vai trò **Supervisor / Lead / Peer** chạy bằng Claude Code trên
+Đội agent ba vai trò **Supervisor / Lead / Peer** (cộng một seat tiết kiệm **Solo**) chạy bằng Claude Code trên
 [Paseo](https://paseo.sh). Bạn giao mục tiêu cho Lead, Lead chia việc cho các
 Peer qua Paseo và nghiệm thu, còn Supervisor theo dõi để luồng việc không bị
 lệch.
@@ -18,6 +18,7 @@ Paseo provider claude-<role>
 | Supervisor | `claude-supervisor` | Chỉ giám sát: theo dõi workspace, chuyển ý định của Human tới Lead, phát hiện vòng bàn giao bị hở; việc khác Human nhờ thì tạo Lead mới làm | Có |
 | Lead | `claude-lead` | Mỗi Lead một chủ đề, từng task trong chủ đề: làm rõ, điều tra, giao kế hoạch triển khai cho Peer, rồi kiểm tra và chấp nhận hoặc từ chối kết quả | Có |
 | Peer | `claude-peer` | Làm một outcome được giao, trả bàn giao kèm bằng chứng | Không |
+| Solo | `claude-solo` | Chế độ tiết kiệm: một seat duy nhất làm lần lượt từng việc trong hàng đợi, tự implement, không Supervisor, mặc định không Peer; dùng **thay** cho phòng thường | Có |
 
 Human luôn giữ quyền quyết định về mục tiêu sản phẩm, ưu tiên, chi phí, tác
 động ra bên ngoài (push, deploy, gửi tin) và rủi ro không đảo ngược được.
@@ -70,7 +71,7 @@ Trên Windows, provider chạy `<python.exe> %USERPROFILE%\.local\bin\claude-roo
 bằng đúng Python đã chạy `python install --apply`. Khi nâng cấp hoặc gỡ Python
 đó, chạy lại `python install --apply`.
 
-Installer thêm ba provider `claude-*` và ba agent profile `Room Supervisor/Lead/Peer`
+Installer thêm bốn provider `claude-*` và bốn agent profile `Room Supervisor/Lead/Peer/Solo`
 (`daemon.agentProfiles`, hiện ở mục **Profiles** của model picker) vào
 `~/.paseo/config.json`, và bật `daemon.mcp.injectIntoAgents` nếu bạn chưa đặt giá trị
 cho nó. Cổng, profile khác và các provider khác giữ nguyên. Chạy lại bao nhiêu lần cũng được.

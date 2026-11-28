@@ -27,9 +27,9 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 MIRROR = ROOT / "home"
-ROLES = ("supervisor", "lead", "peer")
+ROLES = ("supervisor", "lead", "peer", "solo")
 PROVIDERS = tuple(f"claude-{role}" for role in ROLES)
-ORCHESTRATORS = {"claude-supervisor", "claude-lead"}
+ORCHESTRATORS = {"claude-supervisor", "claude-lead", "claude-solo"}
 FILES = (
     (".local/bin/claude-room", 0o755),
     (".config/claude-room/common.md", 0o644),

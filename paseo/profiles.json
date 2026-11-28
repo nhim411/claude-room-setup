@@ -25,5 +25,14 @@
     "modeId": "auto",
     "thinkingOptionId": "high",
     "notes": "Bounded engineering task handed out by a Lead: implement, test or investigate one scoped change. Cannot launch other agents."
+  },
+  {
+    "id": "claude-room-solo",
+    "name": "Room Solo",
+    "provider": "claude-solo",
+    "model": "claude-opus-5-5",
+    "modeId": "auto",
+    "thinkingOptionId": "low",
+    "notes": "Economy mode: one seat works the project queue task by task and implements itself. No Supervisor, no Peers by default. Use instead of the normal room, not next to it."
   }
 ]

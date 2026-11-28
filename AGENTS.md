@@ -4,8 +4,8 @@ You are an AI coding agent asked to install or update Claude Room from this
 repository on the user's machine. Follow these steps in order. Talk to the user
 in their language; this file is in English only for precision.
 
-Claude Room adds three Paseo providers (`claude-supervisor`, `claude-lead`,
-`claude-peer`) that launch Claude Code with a role prompt. See README.md for
+Claude Room adds four Paseo providers (`claude-supervisor`, `claude-lead`,
+`claude-peer`, `claude-solo`) that launch Claude Code with a role prompt. See README.md for
 what the roles do.
 
 ## Pick the target platform first
@@ -80,7 +80,7 @@ paseo daemon reload       # add --host <listen> if needed (step 1)
 ```
 
 `--verify` also asks the running daemon (`paseo provider ls`, using
-`daemon.listen` as `--host`) whether it serves the three `claude-*` providers.
+`daemon.listen` as `--host`) whether it serves the four `claude-*` providers.
 If the daemon is intentionally stopped, use `./install --verify --offline`.
 
 Any `FAIL` line in `--verify` is a stop: report it with the Troubleshooting
@@ -89,7 +89,7 @@ table below instead of continuing.
 ## 4. Smoke test
 
 ```bash
-paseo provider ls         # claude-supervisor, claude-lead, claude-peer: available, Enabled
+paseo provider ls         # claude-supervisor, claude-lead, claude-peer, claude-solo: available, Enabled
 claude-room peer -p "Quote the line starting with 'Room role:' from your instructions, or answer ABSENT."
 ```
 

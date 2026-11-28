@@ -58,6 +58,16 @@ class LauncherTests(unittest.TestCase):
         self.assertTrue(self.prompt_of(self.run_launcher("lead", "--append-system-prompt=X")).endswith("\n\nX"))
         self.assertTrue(self.prompt_of(self.run_launcher("supervisor", "-p", "hi")).startswith("Room role: Supervisor."))
 
+    def test_solo_role_prompt(self) -> None:
+        prompt = self.prompt_of(self.run_launcher("solo", "--append-system-prompt", "PASEO TEXT"))
+        self.assertTrue(prompt.startswith("Room role: Solo."))
+        self.assertIn("# Room contract", prompt)
+        self.assertIn("Room delegation goes through Paseo only", prompt)
+        self.assertTrue(prompt.endswith("PASEO TEXT"))
+        argv = json.loads(self.run_launcher("solo", "-p", "x").stdout)["argv"]
+        self.assertNotIn("--strict-mcp-config", argv)
+        self.assertFalse(any(arg.startswith("--setting-sources") for arg in argv))
+
     def test_stream_session_injects_role_into_initialize(self) -> None:
         echo = Path(self.temporary.name) / "echo-claude"
         echo.write_text("#!/usr/bin/env python3\nimport sys\nprint(repr(sys.argv[1:]))\n"
@@ -192,15 +202,23 @@ class InstallerTests(unittest.TestCase):
         profiles = {profile["id"]: profile for profile in config["daemon"]["agentProfiles"]}
         self.assertEqual(profiles["mine"], {"id": "mine", "name": "Mine", "provider": "pi"})
         self.assertEqual(profiles["claude-room-lead"]["provider"], "claude-lead")
+        self.assertEqual(profiles["claude-room-solo"]["provider"], "claude-solo")
+        self.assertIn("claude-solo", config["agents"]["providers"])
+        self.assertTrue((self.home / ".config/claude-room/roles/solo.md").exists())
         if os.name != "nt":
             self.assertEqual(self.config_path.stat().st_mode & 0o777, 0o600)
         launcher = str(self.home / ".local/bin/claude-room")
         command = config["agents"]["providers"]["claude-lead"]["command"]
         self.assertEqual(command, [sys.executable, launcher, "lead"] if os.name == "nt" else [launcher, "lead"])
-        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer"])
+        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer", "claude-solo"])
         verified = self.run_installer("--verify")
         self.assertEqual(verified.returncode, 0, verified.stdout)
         self.assertIn("OK    daemon serves claude-peer", verified.stdout)
+        self.assertIn("OK    daemon serves claude-solo", verified.stdout)
+        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer"])
+        no_solo = self.run_installer("--verify")
+        self.assertNotEqual(no_solo.returncode, 0)
+        self.assertIn("FAIL  daemon serves claude-solo", no_solo.stdout)
         self.fake_daemon(["claude", "claude-supervisor"])
         stale = self.run_installer("--verify")
         self.assertNotEqual(stale.returncode, 0)
@@ -218,6 +236,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.run_installer("--uninstall", "--apply").returncode, 0)
         config = json.loads(self.config_path.read_text())
         self.assertFalse(any(name.startswith("claude-") for name in config["agents"]["providers"]))
+        self.assertFalse((self.home / ".config/claude-room/roles/solo.md").exists())
         self.assertEqual(config["daemon"]["agentProfiles"], original["daemon"]["agentProfiles"])
         self.assertFalse((self.home / ".local/bin/claude-room").exists())
 
@@ -241,7 +260,7 @@ class InstallerTests(unittest.TestCase):
 class ContractTests(unittest.TestCase):
     def test_providers_and_roles_are_claude_only(self) -> None:
         providers = json.loads((ROOT / "paseo/providers.json").read_text())
-        self.assertEqual(sorted(providers), ["claude-lead", "claude-peer", "claude-supervisor"])
+        self.assertEqual(sorted(providers), ["claude-lead", "claude-peer", "claude-solo", "claude-supervisor"])
         profiles = json.loads((ROOT / "paseo/profiles.json").read_text())
         for profile in profiles:
             models = {model["id"]: model for model in providers[profile["provider"]]["models"]}
@@ -263,6 +282,9 @@ class ContractTests(unittest.TestCase):
                 self.assertIn("mcp__claude_ai_Notion__notion-update-page", denied)
                 self.assertNotIn("mcp__claude_ai_Notion__notion-search", denied)
             self.assertEqual("AskUserQuestion" in denied, name == "claude-peer")
+        solo_profile = next(profile for profile in profiles if profile["provider"] == "claude-solo")
+        self.assertEqual((solo_profile["name"], solo_profile["model"], solo_profile["modeId"],
+                          solo_profile["thinkingOptionId"]), ("Room Solo", "claude-opus-5-5", "auto", "low"))
         room = ROOT / "home/.config/claude-room"
         protocol = " ".join((room / "WORKSPACE_PROTOCOL.md").read_text().split())
         self.assertIn("Only Lead and Supervisor ask Human", protocol)
@@ -393,6 +415,43 @@ class ContractTests(unittest.TestCase):
         for path in [*ROOT.joinpath("home").rglob("*"), ROOT / "paseo/providers.json"]:
             if path.is_file() and "__pycache__" not in path.parts:
                 self.assertNotIn("codex", path.read_text().lower(), path)
+
+    def test_solo_role_contract(self) -> None:
+        room = ROOT / "home/.config/claude-room"
+        raw = (room / "roles/solo.md").read_text()
+        self.assertLessEqual(len(raw.splitlines()), 70)
+        solo = " ".join(raw.split())
+        self.assertTrue(raw.startswith("Room role: Solo."))
+        self.assertEqual(json.loads((room / "launch.json").read_text())["solo"], {})
+        for needle in (
+            "~/.local/state/claude-room/queue/<project>.md",
+            "one task at a time and implement each task yourself",
+            "No Supervisor",
+            "your own `AskUserQuestion`",
+            "external effects (push, PR, comments, votes, merge, deploy, tracker updates, messages) need Human",
+            "DB-change approval, stack lease, evidence and English-commit rules",
+            "per-task worktree",
+            "No Peers by default",
+            "one Peer alive at most",
+            "Haiku 5.5 or Sonnet 5.5 low",
+            "One self-review pass",
+            "T1/T2 change: self-review only",
+            "`ankus-review-pr local` style pass",
+            "Thinking is low",
+            "At about 120k tokens",
+            "~/.local/state/claude-room/handoff/solo-<project>.md",
+            "at most 60 lines",
+            "Re-entry after a usage-limit stop",
+            "Stack lease script: `status`, then renew your lease or release it",
+            "`paseo schedule pause <id>`",
+            "`paseo schedule resume <id>`",
+            "the merge-queue script keeps running",
+            "You never change schedules",
+            "two simultaneous writers",
+        ):
+            self.assertIn(needle, solo)
+        for step in ("1. Read the handoff note", "2. Stack lease", "3. `git status`", "4. Read the ADO", "5. Continue"):
+            self.assertIn(step, raw)
 
 
 if __name__ == "__main__":

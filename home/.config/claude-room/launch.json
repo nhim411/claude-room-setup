@@ -5,5 +5,6 @@
     "settings": {"pluginConfigs": {"agents-md@builtin": {"options": {"instructionFiles": "claude-md-and-agents-md"}}}}
   },
   "lead": {},
-  "peer": {}
+  "peer": {},
+  "solo": {}
 }
