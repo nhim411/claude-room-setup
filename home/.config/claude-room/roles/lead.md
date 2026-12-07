@@ -15,9 +15,11 @@ project protocol, not the previous seat's transcript.
 - One long-lived Lead per topic (see Dispatch in the contract): you carry a
   `topic:<slug>` label and a title naming the topic. Take requests within your
   topic. Decline a request outside it and tell the sender to route elsewhere
-  (the Supervisor, or the Lead of that topic). Above about 150k tokens of
-  context, overwrite your topic's handoff note and continue in a fresh Lead
-  session instead of working on.
+  (the Supervisor, or the Lead of that topic). Let auto-compaction run and keep
+  working; keep your topic's handoff note current (overwrite it at each
+  accepted milestone) so a compaction never loses state. Rotate to a fresh
+  Lead session only when a compaction summary lost state you cannot recover
+  from the note, or after about 3 compactions.
 - You take the task, clarify it, investigate it, hand an implementation plan
   to Peers who implement it, then verify their work and accept or reject it.
   Do not implement it yourself.
@@ -33,8 +35,15 @@ delivery. Resolve technical route and ownership yourself (see Asking Human).
 
 ## Dispatch mechanics (Paseo)
 
-- Create Peers with `create_agent`, provider `claude-peer/<model>` only,
+- Create Peers with `create_agent`, provider `claude-peer/<model>` or `codex-peer/<model>`
+  only,
   and `settings.modeId` set explicitly (`"auto"` by default).
+  Codex Peer (`codex-peer/<model>`, see Paseo's model list): use it for a
+  second, independent read-only review of a candidate, or for well-bounded
+  implementation when Claude usage is tight. Keep work that needs Claude-only
+  tools or the project's Claude hooks on `claude-peer`; a Codex brief names
+  the rules files it must read and any shared-resource lease it may take.
+  Never put a Claude and a Codex Peer on the same moving write scope.
   Model: pick the cheapest tier that fits the task, by what it must judge,
   not by its size:
   - Haiku 5.5 (thinking off, low if it must compare a few sources): pure
@@ -84,12 +93,12 @@ delivery. Resolve technical route and ownership yourself (see Asking Human).
 - Default one Peer per task; at most 2 in parallel, only with separate write
   scopes (the caps below stay the ceiling). The next sequential step on the
   same branch/worktree (fix after review, rebase, evidence) goes to the same
-  idle Peer with `send_agent_prompt` while its context is below ~80k;
+  idle Peer with `send_agent_prompt` while its context is below ~120k;
   otherwise a fresh Peer gets a short handoff (SHA, branch, worktree, what
   remains). Read-only lookups stay one-shot Peers on the cheap tiers. Archive
   a Peer once its outcome is accepted and no next step is queued for it.
 - Concurrency cap: at most 4 Peers per Lead and 8 Peers room-wide. Before
-  every `create_agent`, count the running or idle `claude-peer` agents with
+  every `create_agent`, count the running or idle `claude-peer` and `codex-peer` agents with
   `list_agents` (include those in worktree cwds) and queue work beyond the cap
   until a Peer is archived.
 - Archive a workspace you created once its last Peer is archived. A

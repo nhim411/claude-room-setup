@@ -2,7 +2,7 @@
 """Install, verify or remove the Claude Room seats in an existing Paseo.
 
   ./install              print the plan, change nothing
-  ./install --apply      copy role files, merge claude-<role> providers and profiles
+  ./install --apply      copy role files, merge claude-<role> / codex-<role> providers and profiles
   ./install --verify     check installed files, provider policy and the live daemon
                          (add --offline to skip the daemon check while it is stopped)
   ./install --uninstall  remove the providers, profiles and installed files (with --apply)
@@ -28,11 +28,14 @@ import time
 ROOT = Path(__file__).resolve().parent
 MIRROR = ROOT / "home"
 ROLES = ("supervisor", "lead", "peer", "solo")
-PROVIDERS = tuple(f"claude-{role}" for role in ROLES)
-ORCHESTRATORS = {"claude-supervisor", "claude-lead", "claude-solo"}
+CODEX_ROLES = ("supervisor", "lead", "peer")
+PROVIDERS = (*(f"claude-{role}" for role in ROLES), *(f"codex-{role}" for role in CODEX_ROLES))
+ORCHESTRATORS = {"claude-supervisor", "claude-lead", "claude-solo", "codex-supervisor", "codex-lead"}
 FILES = (
     (".local/bin/claude-room", 0o755),
+    (".local/bin/codex-room", 0o755),
     (".config/claude-room/common.md", 0o644),
+    (".config/claude-room/codex-common.md", 0o644),
     (".config/claude-room/launch.json", 0o644),
     (".config/claude-room/WORKSPACE_PROTOCOL.md", 0o644),
     (".config/claude-room/onboard-project.md", 0o644),
@@ -50,8 +53,10 @@ def fail(message: str) -> int:
     return 1
 
 
-def launcher_command(home: Path, role: str) -> list:
-    launcher = str(home / ".local/bin/claude-room")
+def launcher_command(home: Path, name: str) -> list:
+    """Command for provider `<engine>-<role>`: the matching `<engine>-room` launcher."""
+    engine, role = name.split("-", 1)
+    launcher = str(home / f".local/bin/{engine}-room")
     # Windows cannot run a shebang script directly: launch it with this Python.
     return [sys.executable, launcher, role] if os.name == "nt" else [launcher, role]
 
@@ -59,7 +64,7 @@ def launcher_command(home: Path, role: str) -> list:
 def source_providers(home: Path) -> dict:
     providers = json.loads((ROOT / "paseo/providers.json").read_text(encoding="utf-8"))
     for name, provider in providers.items():
-        provider["command"] = launcher_command(home, name.split("-", 1)[1])
+        provider["command"] = launcher_command(home, name)
     return providers
 
 
@@ -229,18 +234,23 @@ def verify(home: Path, offline: bool) -> int:
         check(f"{relative} matches repository",
               target.exists() and filecmp.cmp(MIRROR / relative, target, shallow=False))
     check("claude-room is executable", os.access(home / ".local/bin/claude-room", os.X_OK))
+    check("codex-room is executable", os.access(home / ".local/bin/codex-room", os.X_OK))
     check("claude on PATH", bool(shutil.which("claude") or os.environ.get("CLAUDE_BIN")))
+    if not (shutil.which("codex") or os.environ.get("CODEX_BIN")):
+        print("WARN  codex not on PATH: codex-* seats cannot start until it is")
     config = load_config(home / ".paseo/config.json")
     providers = config.get("agents", {}).get("providers", {})
     for name in PROVIDERS:
         provider = providers.get(name, {})
+        engine = name.split("-", 1)[0]
         command = provider.get("command") or []
-        expected = launcher_command(home, name.split("-", 1)[1])
-        check(f"{name} launches claude-room",
-              provider.get("extends") == "claude" and len(command) == len(expected)
+        expected = launcher_command(home, name)
+        check(f"{name} launches {engine}-room",
+              provider.get("extends") == engine and len(command) == len(expected)
               and command[-2:] == expected[-2:] and (len(command) == 2 or Path(command[0]).exists()))
-        check(f"{name} native subagents {'blocked' if name in ORCHESTRATORS else 'allowed for research'}",
-              ("Agent" in provider.get("disallowedTools", [])) is (name in ORCHESTRATORS))
+        if engine == "claude":
+            check(f"{name} native subagents {'blocked' if name in ORCHESTRATORS else 'allowed for research'}",
+                  ("Agent" in provider.get("disallowedTools", [])) is (name in ORCHESTRATORS))
         check(f"{name} Paseo tools {'on' if name in ORCHESTRATORS else 'off'}",
               provider.get("paseoTools", {}).get("enabled") is (name in ORCHESTRATORS))
         check(f"{name} has exactly one default model",

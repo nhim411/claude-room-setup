@@ -95,7 +95,7 @@ No duplicate trackers; nothing important lives only in chat.
 
 One file per topic at `~/.local/state/claude-room/handoff/<topic>.md`, at most
 ~60 lines: goal, open items with owner, decisions made, live Peers and
-worktrees, next step. The seat that rotates out (a Lead above ~150k tokens, the
+worktrees, next step. The seat that rotates out (a Lead after repeated compactions, the
 Supervisor's daily restart) overwrites the file, never appends. A new seat
 reads only this file plus the project protocol at start.
 
@@ -113,8 +113,8 @@ Only Lead and Supervisor ask Human; Peer asks Lead (see Handoff).
   can answer. A report may summarise a decision already asked or answered;
   it must not leave one unasked.
 - Route through an active Supervisor. Before asking Human, a Lead checks
-  `list_agents` for a Supervisor: provider `claude-supervisor`, status running
-  or idle, that created it or watches its project (its cwd may be another
+  `list_agents` for a Supervisor: provider `claude-supervisor` or
+  `codex-supervisor`, status running or idle, that created it or watches its project (its cwd may be another
   project). If one exists, the Lead sends its questions to it with
   `send_agent_prompt`, one `DECISION:` block per question (same shape as in
   Handoff, with the item, each option's consequence, recommended option first

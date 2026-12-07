@@ -449,5 +449,276 @@
     "paseoTools": {
       "enabled": true
     }
+  },
+  "codex-peer": {
+    "extends": "codex",
+    "label": "Codex Peer",
+    "description": "Bounded engineering seat on Codex with the Claude Room contract, no Paseo tools",
+    "params": {
+      "sandbox_mode": "workspace-write",
+      "approval_policy": "never"
+    },
+    "models": [
+      {
+        "id": "gpt-6.2-sol",
+        "label": "GPT-6.2 Sol",
+        "isDefault": true,
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "high",
+            "label": "High",
+            "isDefault": true
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "label": "GPT-6.2 Astra",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "high",
+            "label": "High",
+            "isDefault": true
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.1-terra",
+        "label": "GPT-6.1 Terra",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "high",
+            "label": "High",
+            "isDefault": true
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      }
+    ],
+    "paseoTools": {
+      "enabled": false
+    }
+  },
+  "codex-lead": {
+    "extends": "codex",
+    "label": "Codex Lead",
+    "description": "Project technical authority on Codex with the Claude Room contract",
+    "params": {
+      "sandbox_mode": "workspace-write",
+      "approval_policy": "never"
+    },
+    "models": [
+      {
+        "id": "gpt-6.2-sol",
+        "label": "GPT-6.2 Sol",
+        "isDefault": true,
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "label": "GPT-6.2 Astra",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.1-terra",
+        "label": "GPT-6.1 Terra",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      }
+    ],
+    "paseoTools": {
+      "enabled": true
+    }
+  },
+  "codex-supervisor": {
+    "extends": "codex",
+    "label": "Codex Supervisor",
+    "description": "Portfolio governance seat on Codex with the Claude Room contract",
+    "params": {
+      "sandbox_mode": "workspace-write",
+      "approval_policy": "never"
+    },
+    "models": [
+      {
+        "id": "gpt-6.1-sol",
+        "label": "GPT-6.1 Sol",
+        "isDefault": true,
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "label": "GPT-6.2 Sol",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "label": "GPT-6.2 Astra",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      },
+      {
+        "id": "gpt-6.1-terra",
+        "label": "GPT-6.1 Terra",
+        "thinkingOptions": [
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "isDefault": true
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "Extra High"
+          }
+        ]
+      }
+    ],
+    "paseoTools": {
+      "enabled": true
+    }
   }
 }

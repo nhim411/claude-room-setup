@@ -5,8 +5,11 @@ repository on the user's machine. Follow these steps in order. Talk to the user
 in their language; this file is in English only for precision.
 
 Claude Room adds four Paseo providers (`claude-supervisor`, `claude-lead`,
-`claude-peer`, `claude-solo`) that launch Claude Code with a role prompt. See README.md for
-what the roles do.
+`claude-peer`, `claude-solo`) that launch Claude Code with a role prompt, and three
+optional Codex seats (`codex-supervisor`, `codex-lead`, `codex-peer`) that launch the
+Codex CLI with the same contract through `codex-room`. Codex seats need `codex`
+installed and logged in; without it they stay unavailable and the Claude seats work
+as before. See README.md for what the roles do.
 
 ## Pick the target platform first
 
@@ -89,8 +92,9 @@ table below instead of continuing.
 ## 4. Smoke test
 
 ```bash
-paseo provider ls         # claude-supervisor, claude-lead, claude-peer, claude-solo: available, Enabled
+paseo provider ls         # claude-supervisor, claude-lead, claude-peer, claude-solo (+ codex-* when codex is installed): available
 claude-room peer -p "Quote the line starting with 'Room role:' from your instructions, or answer ABSENT."
+codex-room peer exec --skip-git-repo-check -s read-only "Reply with only the STATUS line format your contract requires." </dev/null
 ```
 
 Windows (PowerShell):

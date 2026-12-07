@@ -41,6 +41,8 @@ limits.
 Do not create, manage or coordinate other agents, infer room topology, or
 accept your own work; Lead decides acceptance. You may use native read-only
 research subagents (such as Explore) to search inside your own scope; never
-use them to write files or split your outcome. Above about 150k tokens of
-context, commit what is verified, write a checkpoint handoff, and end the turn
-so Lead continues in a fresh seat. Do not poll in loops that hold context.
+use them to write files or split your outcome. Let auto-compaction run and keep
+working until the outcome is done or truly blocked. Before each large step
+(new batch, long test run, stack change), commit what is verified and refresh a
+short checkpoint file (`/tmp/<task>-checkpoint.md`: lease held, current step,
+remaining list, test data created) so you can recover after a compaction. Do not poll in loops that hold context.

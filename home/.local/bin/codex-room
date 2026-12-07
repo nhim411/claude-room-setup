@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Launch Codex as a Claude Room seat (supervisor, lead or peer).
+
+Paseo's `codex-<role>` providers run `codex-room <role> <codex args>`.
+The role prompt (roles/<role>.md + WORKSPACE_PROTOCOL.md + codex-common.md)
+goes in as `developer_instructions`, and native Codex multi-agent is turned
+off so delegation stays on Paseo. CODEX_HOME stays the operator's (auth,
+hooks, trusted projects are shared); nothing is written.
+
+`sandbox_workspace_write.writable_roots` keeps the operator's roots and adds
+the room state dir (handoffs, notebook), since `-c` replaces the whole array.
+"""
+
+import os
+import pathlib
+import shutil
+import sys
+
+ROLES = ("supervisor", "lead", "peer")
+PROBE_FLAGS = {"--version", "-V", "--help", "-h"}
+PROBE_COMMANDS = {"login", "logout", "debug", "completion", "mcp", "features"}
+
+
+def config_home() -> pathlib.Path:
+    configured = os.environ.get("CLAUDE_ROOM_CONFIG_HOME")
+    return pathlib.Path(configured).expanduser() if configured else pathlib.Path.home() / ".config" / "claude-room"
+
+
+def state_home() -> pathlib.Path:
+    configured = os.environ.get("CLAUDE_ROOM_STATE_HOME")
+    return pathlib.Path(configured).expanduser() if configured else pathlib.Path.home() / ".local" / "state" / "claude-room"
+
+
+def read_required(path: pathlib.Path) -> str:
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        raise SystemExit(f"codex-room: cannot read {path} ({type(error).__name__})")
+    if not text:
+        raise SystemExit(f"codex-room: empty file {path}")
+    return text
+
+
+def toml_string(text: str) -> str:
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    return f'"{escaped}"'
+
+
+def operator_roots() -> list:
+    """writable_roots from the operator's Codex config; [] when unreadable or Python < 3.11."""
+    codex_home = pathlib.Path(os.environ.get("CODEX_HOME") or pathlib.Path.home() / ".codex").expanduser()
+    try:
+        import tomllib
+        data = tomllib.loads((codex_home / "config.toml").read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError):
+        return []
+    roots = data.get("sandbox_workspace_write", {}).get("writable_roots", [])
+    return [str(root) for root in roots if isinstance(root, str)]
+
+
+def main() -> None:
+    if len(sys.argv) < 2 or sys.argv[1] not in ROLES:
+        raise SystemExit(f"usage: codex-room <{'|'.join(ROLES)}> [codex args...]")
+    role, args = sys.argv[1], sys.argv[2:]
+    codex_bin = os.environ.get("CODEX_BIN") or shutil.which("codex")
+    if not codex_bin:
+        raise SystemExit("codex-room: codex not found; set CODEX_BIN")
+    os.environ["CLAUDE_ROOM_ROLE"] = role
+    if any(arg in PROBE_FLAGS for arg in args) or (args and args[0] in PROBE_COMMANDS):
+        run([codex_bin, *args])
+    home = config_home()
+    prompt = "\n\n".join(read_required(home / name) for name in
+                         (f"roles/{role}.md", "WORKSPACE_PROTOCOL.md", "codex-common.md"))
+    roots = list(dict.fromkeys([*operator_roots(), str(state_home())]))
+    overrides = [
+        f"developer_instructions={toml_string(prompt)}",
+        "agents.enabled=false",
+        "features.multi_agent=false",
+        "sandbox_workspace_write.writable_roots=[" + ",".join(toml_string(root) for root in roots) + "]",
+    ]
+    run([codex_bin, *[part for item in overrides for part in ("-c", item)], *args])
+
+
+def run(argv: list) -> None:
+    if os.name == "nt":
+        import subprocess
+        sys.exit(subprocess.call(argv))
+    os.execv(argv[0], argv)
+
+
+if __name__ == "__main__":
+    main()

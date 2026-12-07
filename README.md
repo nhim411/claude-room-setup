@@ -123,6 +123,37 @@ việc cần Human duyệt) và duyệt bản nháp trước khi giao việc cho
 
 Hướng dẫn chi tiết và ví dụ áp dụng cho một dự án thật: [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md).
 
+## Seat Codex (tuỳ chọn)
+
+Ngoài các seat Claude, installer thêm ba provider chạy Codex CLI với **cùng contract**:
+`codex-supervisor`, `codex-lead` (có Paseo tools) và `codex-peer` (không có).
+Claude vẫn là điều phối chính; Codex dùng khi cần ý kiến độc lập (review lần hai)
+hoặc khi usage Claude sắp hết.
+
+```text
+Paseo provider codex-<role>
+  -> ~/.local/bin/codex-room <role>
+       developer_instructions = roles/<role>.md + WORKSPACE_PROTOCOL.md + codex-common.md
+       -c agents.enabled=false, features.multi_agent=false   (giao việc chỉ qua Paseo)
+       -c sandbox_workspace_write.writable_roots = roots trong ~/.codex/config.toml + ~/.local/state/claude-room
+  -> codex (dùng ~/.codex của bạn: auth, hooks, trusted projects giữ nguyên)
+```
+
+Tham khảo thiết kế từ [codex-room-setup](https://github.com/hoangnb24/codex-room-setup),
+nhưng không tách `CODEX_HOME` theo vai: dùng chung `~/.codex` để giữ auth, hook Paseo và
+sandbox roots của bạn, không cần script sync.
+
+Khác biệt cần biết:
+
+- Codex không có `AskUserQuestion`: seat Codex kết thúc lượt bằng khối
+  `QUESTION FOR HUMAN:` (có `(Recommended)`); Peer vẫn hỏi Lead bằng `DECISION:`.
+- Hook trong `.claude/hooks` và `CLAUDE.md`/`.claude/rules` **không chạy** với Codex.
+  Dự án nên có mục `## Codex seats` trong `docs/WORKSPACE_PROTOCOL.md` liệt kê những gì
+  các hook đó chặn, để seat Codex tự tuân thủ.
+- Lead đếm cả `claude-peer` và `codex-peer` trong giới hạn số Peer; không để Peer Claude
+  và Peer Codex cùng sửa một write scope.
+- Mode của Codex khác Claude: xem `paseo provider ls`/`inspect_provider` để chọn `modeId`.
+
 ## Tuỳ chỉnh
 
 | Muốn đổi | Sửa trong repo | Rồi chạy |

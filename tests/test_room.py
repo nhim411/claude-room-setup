@@ -210,12 +210,16 @@ class InstallerTests(unittest.TestCase):
         launcher = str(self.home / ".local/bin/claude-room")
         command = config["agents"]["providers"]["claude-lead"]["command"]
         self.assertEqual(command, [sys.executable, launcher, "lead"] if os.name == "nt" else [launcher, "lead"])
-        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer", "claude-solo"])
+        codex = config["agents"]["providers"]["codex-peer"]["command"]
+        self.assertEqual(codex[-2:], [str(self.home / ".local/bin/codex-room"), "peer"])
+        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer", "claude-solo",
+                          "codex-supervisor", "codex-lead", "codex-peer"])
         verified = self.run_installer("--verify")
         self.assertEqual(verified.returncode, 0, verified.stdout)
         self.assertIn("OK    daemon serves claude-peer", verified.stdout)
         self.assertIn("OK    daemon serves claude-solo", verified.stdout)
-        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer"])
+        self.fake_daemon(["claude", "claude-supervisor", "claude-lead", "claude-peer",
+                          "codex-supervisor", "codex-lead", "codex-peer"])
         no_solo = self.run_installer("--verify")
         self.assertNotEqual(no_solo.returncode, 0)
         self.assertIn("FAIL  daemon serves claude-solo", no_solo.stdout)
@@ -235,7 +239,8 @@ class InstallerTests(unittest.TestCase):
 
         self.assertEqual(self.run_installer("--uninstall", "--apply").returncode, 0)
         config = json.loads(self.config_path.read_text())
-        self.assertFalse(any(name.startswith("claude-") for name in config["agents"]["providers"]))
+        self.assertFalse(any(name.startswith(("claude-", "codex-")) for name in config["agents"]["providers"]))
+        self.assertFalse((self.home / ".local/bin/codex-room").exists())
         self.assertFalse((self.home / ".config/claude-room/roles/solo.md").exists())
         self.assertEqual(config["daemon"]["agentProfiles"], original["daemon"]["agentProfiles"])
         self.assertFalse((self.home / ".local/bin/claude-room").exists())
@@ -257,9 +262,67 @@ class InstallerTests(unittest.TestCase):
             self.assertFalse((self.home / ".local/bin/claude-room").exists())
 
 
+FAKE_CODEX = "#!/usr/bin/env python3\nimport json, sys\nprint(json.dumps(sys.argv[1:]))\n"
+
+
+@unittest.skipIf(os.name == "nt", "fake codex binaries are POSIX scripts")
+class CodexLauncherTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        base = Path(self.temporary.name)
+        fake = base / "codex"
+        fake.write_text(FAKE_CODEX)
+        fake.chmod(0o755)
+        codex_home = base / "codex-home"
+        codex_home.mkdir()
+        (codex_home / "config.toml").write_text('[sandbox_workspace_write]\nwritable_roots = ["/work"]\n')
+        self.env = {**os.environ, "CODEX_BIN": str(fake), "CLAUDE_ROOM_CONFIG_HOME": str(CONFIG),
+                    "CODEX_HOME": str(codex_home), "CLAUDE_ROOM_STATE_HOME": "/state"}
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def run_codex(self, *args: str) -> list:
+        result = subprocess.run([sys.executable, str(ROOT / "home/.local/bin/codex-room"), *args],
+                                env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_role_prompt_and_overrides(self) -> None:
+        argv = self.run_codex("peer", "app-server")
+        self.assertEqual(argv[-1], "app-server")
+        values = [argv[i + 1] for i, arg in enumerate(argv) if arg == "-c"]
+        prompt = next(v for v in values if v.startswith("developer_instructions="))
+        self.assertIn("Room role: Peer.", prompt)
+        self.assertIn("# Room contract", prompt)
+        self.assertIn("Codex notes for every room seat", prompt)
+        self.assertIn("agents.enabled=false", values)
+        self.assertIn("features.multi_agent=false", values)
+        roots = next(v for v in values if v.startswith("sandbox_workspace_write.writable_roots="))
+        if sys.version_info >= (3, 11):
+            self.assertIn('"/work"', roots)
+        self.assertIn('"/state"', roots)
+
+    def test_probe_passes_through_and_solo_is_rejected(self) -> None:
+        self.assertEqual(self.run_codex("lead", "--version"), ["--version"])
+        result = subprocess.run([sys.executable, str(ROOT / "home/.local/bin/codex-room"), "solo"],
+                                env=self.env, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+
+
 class ContractTests(unittest.TestCase):
+    def test_codex_providers_mirror_room_roles(self) -> None:
+        providers = json.loads((ROOT / "paseo/providers.json").read_text())
+        for name in ("codex-supervisor", "codex-lead", "codex-peer"):
+            provider = providers[name]
+            self.assertEqual(provider["extends"], "codex")
+            self.assertNotIn("command", provider)
+            self.assertEqual(provider["paseoTools"]["enabled"], name != "codex-peer")
+            self.assertEqual(sum(1 for m in provider["models"] if m.get("isDefault")), 1)
+
     def test_providers_and_roles_are_claude_only(self) -> None:
         providers = json.loads((ROOT / "paseo/providers.json").read_text())
+        providers = {name: value for name, value in providers.items() if name.startswith("claude-")}
         self.assertEqual(sorted(providers), ["claude-lead", "claude-peer", "claude-solo", "claude-supervisor"])
         profiles = json.loads((ROOT / "paseo/profiles.json").read_text())
         for profile in profiles:
@@ -291,7 +354,7 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("The seat that performs an external effect asks", protocol)
         self.assertNotIn("is not Human approval", protocol)
         self.assertIn("Route through an active Supervisor", protocol)
-        self.assertIn("provider `claude-supervisor`, status running or idle", protocol)
+        self.assertIn("provider `claude-supervisor` or `codex-supervisor`, status running or idle", protocol)
         self.assertIn("its cwd may be another project", protocol)
         self.assertIn("with `send_agent_prompt`, one `DECISION:` block per question", protocol)
         self.assertIn("it does not also ask in its own tab", protocol)
@@ -332,7 +395,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("creates a new Lead for that topic, seeded with the topic's handoff note", protocol)
         self.assertNotIn("one scope per Lead", protocol.lower())
         self.assertIn("Default one Peer per task; at most 2 in parallel, only with separate write scopes", lead)
-        self.assertIn("goes to the same idle Peer with `send_agent_prompt` while its context is below ~80k", lead)
+        self.assertIn("goes to the same idle Peer with `send_agent_prompt` while its context is below ~120k", lead)
         self.assertIn("a fresh Peer gets a short handoff (SHA, branch, worktree, what remains)", lead)
         self.assertIn("Read-only lookups stay one-shot Peers on the cheap tiers", lead)
         self.assertNotIn("Prefer several small sequential Peers", lead)
@@ -341,7 +404,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("goal, open items with owner, decisions made, live Peers and worktrees, next step", protocol)
         self.assertIn("overwrites the file, never appends", protocol)
         self.assertIn("reads only this file plus the project protocol at start", protocol)
-        self.assertIn("overwrite your topic's handoff note", lead)
+        self.assertIn("keep your topic's handoff note current (overwrite it at each accepted milestone)", lead)
         self.assertIn("your topic's handoff note (see the contract)", lead)
         self.assertIn("verify their work and accept or reject it", lead)
         supervisor = " ".join((room / "roles/supervisor.md").read_text().split())
@@ -377,16 +440,16 @@ class ContractTests(unittest.TestCase):
         self.assertIn("Restart this session daily", supervisor)
         self.assertIn("write open items and checkpoints into the notebook first", supervisor)
         self.assertIn("at most 4 Peers per Lead and 8 Peers room-wide", lead)
-        self.assertIn("count the running or idle `claude-peer` agents with `list_agents`", lead)
+        self.assertIn("count the running or idle `claude-peer` and `codex-peer` agents with `list_agents`", lead)
         self.assertIn("queue work beyond the cap", lead)
         self.assertIn("a small T1/T2 change gets one fast review pass", lead)
         self.assertIn("deep and business review only for logic, DB or security changes", lead)
         self.assertIn("The self-review gate is a single pass", lead)
         self.assertIn("run the quality gates once, batched, per PR at the end", lead)
         self.assertIn("the project's timeout-rerun script instead of a full re-run", lead)
-        self.assertIn("Above about 150k tokens of context, overwrite your topic's handoff note", lead)
+        self.assertIn("Rotate to a fresh Lead session only when a compaction summary lost state", lead)
         self.assertIn("no polling loops that hold your context", lead)
-        self.assertIn("Above about 150k tokens of context, commit what is verified", peer_prompt)
+        self.assertIn("Let auto-compaction run and keep working until the outcome is done", peer_prompt)
         self.assertIn("end the turn with `STATUS: BLOCKED` naming what to re-check", peer_prompt)
         self.assertIn("Do not poll in loops that hold context", peer_prompt)
         self.assertIn("(except the verbatim answer to a Lead's `DECISION:` question)", supervisor)
@@ -412,8 +475,9 @@ class ContractTests(unittest.TestCase):
         self.assertIn(procedure, (room / "roles/lead.md").read_text())
         skill = ROOT / "home/.claude/skills/room-onboard-project/SKILL.md"
         self.assertIn(procedure, skill.read_text())
-        for path in [*ROOT.joinpath("home").rglob("*"), ROOT / "paseo/providers.json"]:
-            if path.is_file() and "__pycache__" not in path.parts:
+        codex_aware = {"codex-room", "codex-common.md", "lead.md", "WORKSPACE_PROTOCOL.md"}
+        for path in ROOT.joinpath("home").rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts and path.name not in codex_aware:
                 self.assertNotIn("codex", path.read_text().lower(), path)
 
     def test_solo_role_contract(self) -> None:
